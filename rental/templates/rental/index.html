@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Шеринг транспорта</title>
+    <style>
+        body { font-family: Arial, sans-serif; max-width: 950px; margin: 30px auto; padding: 0 20px; background: #f5f7fa; }
+        .topbar { display: flex; justify-content: space-between; align-items: center; background: #2c3e50; color: #fff; padding: 15px 20px; border-radius: 6px; margin-bottom: 25px; }
+        .topbar a { color: #ecf0f1; margin-left: 15px; text-decoration: none; font-weight: bold; }
+        table { width: 100%; border-collapse: collapse; background: #fff; margin-bottom: 30px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+        th, td { padding: 12px; border: 1px solid #ddd; text-align: left; }
+        th { background: #34495e; color: #fff; }
+        .btn-green { padding: 8px 14px; background: #27ae60; color: #fff; border: none; border-radius: 4px; cursor: pointer; }
+        .btn-blue { padding: 8px 14px; background: #2980b9; color: #fff; border: none; border-radius: 4px; cursor: pointer; }
+        .msg { padding: 12px; margin-bottom: 20px; border-radius: 4px; background: #d4edda; color: #155724; }
+        .msg.error { background: #f8d7da; color: #721c24; }
+    </style>
+</head>
+<body>
+    <div class="topbar">
+        <div><strong>Сервис шеринга транспорта</strong></div>
+        <div>
+            {% if user.is_authenticated %}
+                <span>Пользователь: <b>{{ user.username }}</b></span>
+                <form method="post" action="{% url 'logout' %}" style="display:inline;">
+                    {% csrf_token %}
+                    <button type="submit" style="background:none; border:none; color:#f1c40f; cursor:pointer; font-weight:bold; margin-left:10px;">Выйти</button>
+                </form>
+            {% else %}
+                <a href="{% url 'login' %}">Войти</a>
+                <a href="{% url 'register' %}">Регистрация</a>
+            {% endif %}
+            <a href="/admin/">Админка</a>
+        </div>
+    </div>
+
+    {% if messages %}
+        {% for message in messages %}
+            <div class="msg {% if message.tags %}{{ message.tags }}{% endif %}">{{ message }}</div>
+        {% endfor %}
+    {% endif %}
+
+    <h2>Доступный транспорт</h2>
+    <table>
+        <tr>
+            <th>Серийный номер</th>
+            <th>Тип транспорта</th>
+            <th>Статус</th>
+            <th>Действие</th>
+        </tr>
+        {% for t in transports %}
+        <tr>
+            <td>{{ t.serial_number }}</td>
+            <td>{{ t.get_transport_type_display }}</td>
+            <td>{% if t.is_available %}Свободен{% else %}В аренде{% endif %}</td>
+            <td>
+                {% if t.is_available %}
+                    <form method="post" action="{% url 'start_rent' t.id %}">
+                        {% csrf_token %}
+                        <button type="submit" class="btn-blue">Начать аренду</button>
+                    </form>
+                {% else %}
+                    Занят
+                {% endif %}
+            </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="4">Транспорт ещё не добавлен. Добавьте его в <a href="/admin/">админке</a>.</td></tr>
+        {% endfor %}
+    </table>
+
+    <h2>История и активные поездки</h2>
+    <table>
+        <tr>
+            <th>ID</th>
+            <th>Транспорт</th>
+            <th>Пользователь</th>
+            <th>Старт</th>
+            <th>Окончание</th>
+            <th>Стоимость</th>
+            <th>Действие</th>
+        </tr>
+        {% for s in sessions %}
+        <tr>
+            <td>#{{ s.id }}</td>
+            <td>{{ s.transport }}</td>
+            <td>{{ s.user.username }}</td>
+            <td>{{ s.start_time|date:"d.m.Y H:i" }}</td>
+            <td>{{ s.end_time|date:"d.m.Y H:i"|default:"В пути..." }}</td>
+            <td>{% if s.total_cost %}<b>{{ s.total_cost }} ₽</b>{% else %}—{% endif %}</td>
+            <td>
+                {% if not s.is_completed %}
+                    <form method="post" action="{% url 'finish_from_web' s.id %}">
+                        {% csrf_token %}
+                        <button type="submit" class="btn-green">Завершить и рассчитать</button>
+                    </form>
+                {% else %}
+                    Завершена
+                {% endif %}
+            </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="7">Поездок пока нет.</td></tr>
+        {% endfor %}
+    </table>
+</body>
+</html>
